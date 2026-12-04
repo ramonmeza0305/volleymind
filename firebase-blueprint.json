@@ -1,0 +1,774 @@
+{
+  "entities": {
+    "Usuario": {
+      "title": "Usuario",
+      "description": "Perfil deportivo y de seguridad del atleta o entrenador en jefe en Chapultepec Voleibol.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rol": {
+          "type": "string",
+          "enum": ["atleta", "entrenador"]
+        },
+        "rama": {
+          "type": "string",
+          "enum": ["Femenil", "Varonil"]
+        },
+        "equipo": {
+          "type": "string",
+          "enum": [
+            "",
+            "Chap. Prepa",
+            "Chap A",
+            "Chap B",
+            "Chap C",
+            "Chap D",
+            "Chap E",
+            "Chap F",
+            "Chap G",
+            "Chap H"
+          ]
+        },
+        "entrenadores": {
+          "type": "array",
+          "description": "Hasta 2 entrenadores asignados del club (Alberto Mendez, Neftali Ceballos, Lulú Pimentel, Ramon Meza, Ruben Padilla)."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photo_url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "nombre_completo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "fecha_nacimiento": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "numero_camiseta": {
+          "type": "integer"
+        },
+        "posicion_principal": {
+          "type": "string",
+          "enum": ["Armador", "Punta", "Central", "Opuesto", "Líbero"]
+        },
+        "estatura_cm": {
+          "type": "integer"
+        },
+        "alcance_ataque_cm": {
+          "type": "integer"
+        },
+        "nombre_tutor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "telefono_tutor": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "consentimiento_datos": {
+          "type": "boolean"
+        },
+        "fecha_registro": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "fecha_actualizacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "onboarding_completo": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "rol",
+        "email",
+        "nombre_completo",
+        "fecha_nacimiento",
+        "numero_camiseta",
+        "posicion_principal",
+        "estatura_cm",
+        "alcance_ataque_cm",
+        "nombre_tutor",
+        "telefono_tutor",
+        "consentimiento_datos",
+        "fecha_registro",
+        "onboarding_completo"
+      ]
+    },
+    "Meta": {
+      "title": "Meta",
+      "description": "Objetivo deportivo propuesto por el atleta y evaluado exclusivamente por el Entrenador en Jefe.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "titulo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["Proceso", "Rendimiento", "Resultado"]
+        },
+        "horizonte": {
+          "type": "string",
+          "enum": ["Microciclo (Mensual)", "Temporada"]
+        },
+        "autoevaluacion_atleta": {
+          "type": "integer"
+        },
+        "estado_entrenador": {
+          "type": "string",
+          "enum": ["Pendiente", "En progreso", "Lograda", "Requiere ajuste"]
+        },
+        "feedback_entrenador": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fecha_creacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "fecha_limite": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "fecha_evaluacion": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "feedback_leido_atleta": {
+          "type": "boolean"
+        },
+        "video_youtube_id": {
+          "type": "string",
+          "maxLength": 11,
+          "pattern": "^([a-zA-Z0-9_\\-]{11})?$"
+        },
+        "video_titulo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "video_apto_menores": {
+          "type": "boolean"
+        },
+        "imagen_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "imagen_titulo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reacciones_conteo": {
+          "type": "object",
+          "description": "Conteo agregado por tipo de reacción sin exponer identidades."
+        }
+      },
+      "required": [
+        "id",
+        "atleta_id",
+        "titulo",
+        "tipo",
+        "horizonte",
+        "autoevaluacion_atleta",
+        "estado_entrenador",
+        "feedback_entrenador",
+        "fecha_creacion",
+        "fecha_limite"
+      ]
+    },
+    "DiarioEntrada": {
+      "title": "DiarioEntrada",
+      "description": "Registro post-sesión de estado de ánimo, dolor físico, esfuerzo RPE y reflexiones del deportista.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fecha": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tipo_sesion": {
+          "type": "string",
+          "enum": ["Entrenamiento", "Partido"]
+        },
+        "estado_animo": {
+          "type": "integer"
+        },
+        "nivel_dolor_fisico": {
+          "type": "integer"
+        },
+        "esfuerzo_percibido_rpe": {
+          "type": "integer"
+        },
+        "cumplio_meta_proceso": {
+          "type": "string",
+          "enum": ["Sí", "A medias", "No"]
+        },
+        "nota_positiva": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "nota_mejora": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "leido_por_entrenador": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "atleta_id",
+        "fecha",
+        "tipo_sesion",
+        "estado_animo",
+        "nivel_dolor_fisico",
+        "esfuerzo_percibido_rpe",
+        "cumplio_meta_proceso",
+        "nota_positiva",
+        "nota_mejora",
+        "leido_por_entrenador"
+      ]
+    },
+    "AnuncioTablon": {
+      "title": "AnuncioTablon",
+      "description": "Comunicado oficial, meta común del equipo o regla de convivencia publicada por el Entrenador en Jefe.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "titulo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "contenido": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "categoria": {
+          "type": "string",
+          "enum": ["Anuncio", "Meta Común", "Reglas de Convivencia"]
+        },
+        "destinatario": {
+          "type": "string",
+          "enum": ["Todo el club", "Femenil", "Varonil"]
+        },
+        "fijado": {
+          "type": "boolean"
+        },
+        "en_portada": {
+          "type": "boolean"
+        },
+        "publicado": {
+          "type": "boolean"
+        },
+        "autor_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autor_nombre": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "fecha_creacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "fecha_actualizacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "video_youtube_id": {
+          "type": "string",
+          "maxLength": 11,
+          "pattern": "^([a-zA-Z0-9_\\-]{11})?$"
+        },
+        "video_titulo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "video_apto_menores": {
+          "type": "boolean"
+        },
+        "imagen_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "imagen_titulo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reacciones_conteo": {
+          "type": "object",
+          "description": "Conteo agregado por tipo de reacción sin exponer identidades."
+        }
+      },
+      "required": [
+        "id",
+        "titulo",
+        "contenido",
+        "categoria",
+        "destinatario",
+        "fijado",
+        "publicado",
+        "autor_id",
+        "autor_nombre",
+        "fecha_creacion",
+        "fecha_actualizacion"
+      ]
+    },
+    "ReaccionItem": {
+      "title": "ReaccionItem",
+      "description": "Reacción individual de un atleta o entrenador sobre una publicación del tablón o feedback de meta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "target_tipo": {
+          "type": "string",
+          "enum": ["tablon", "meta"]
+        },
+        "target_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "autor_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autor_nombre": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "autor_rol": {
+          "type": "string",
+          "enum": ["atleta", "entrenador"]
+        },
+        "reaccion": {
+          "type": "string",
+          "enum": ["like", "dislike", "fire", "volleyball", "clap", "muscle", "pray"]
+        },
+        "fecha_actualizacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "target_tipo",
+        "target_id",
+        "atleta_id",
+        "autor_id",
+        "autor_nombre",
+        "autor_rol",
+        "reaccion",
+        "fecha_actualizacion"
+      ]
+    },
+    "RespuestaHilo": {
+      "title": "RespuestaHilo",
+      "description": "Comentario corto en hilo en el Tablón del Club o en el Feedback Oficial de una Meta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "target_tipo": {
+          "type": "string",
+          "enum": ["tablon", "meta"]
+        },
+        "target_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "target_destinatario": {
+          "type": "string",
+          "enum": ["Todo el club", "Femenil", "Varonil", "Privado"]
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "autor_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autor_nombre": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "autor_rol": {
+          "type": "string",
+          "enum": ["atleta", "entrenador"]
+        },
+        "mensaje": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280
+        },
+        "imagen_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "imagen_titulo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fecha_creacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "target_tipo",
+        "target_id",
+        "target_destinatario",
+        "atleta_id",
+        "autor_id",
+        "autor_nombre",
+        "autor_rol",
+        "mensaje",
+        "fecha_creacion"
+      ]
+    },
+    "EntrenadorNotificacionVista": {
+      "title": "EntrenadorNotificacionVista",
+      "description": "Registro privado del Entrenador en Jefe para marcar notificaciones atendidas entre sesiones.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "meta_pendiente",
+            "respuesta_meta",
+            "respuesta_tablon",
+            "dislike_meta",
+            "dislike_tablon",
+            "diario_sin_leer"
+          ]
+        },
+        "evento_ts": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "atendido_en": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "tipo",
+        "evento_ts",
+        "atendido_en",
+        "atleta_id"
+      ]
+    },
+    "ReconocimientoSticker": {
+      "title": "ReconocimientoSticker",
+      "description": "Sticker de voleibol otorgado o destacado por el Entrenador en Jefe para la vitrina privada de un atleta.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "logro_id": {
+          "type": "string",
+          "enum": [
+            "participativo",
+            "esfuerzo_metas",
+            "racha_imparable",
+            "entrega_cancha",
+            "espiritu_equipo",
+            "mentalidad_fuerte"
+          ]
+        },
+        "otorgado_por_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "otorgado_por_nombre": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nota": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fecha_otorgado": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "atleta_id",
+        "logro_id",
+        "otorgado_por_id",
+        "otorgado_por_nombre",
+        "nota",
+        "fecha_otorgado"
+      ]
+    },
+    "ImagenAdjunta": {
+      "title": "ImagenAdjunta",
+      "description": "Imagen comprimida en formato WebP/JPEG/PNG adjunta a publicaciones del tablón, feedback de metas o respuestas en hilo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "target_tipo": {
+          "type": "string",
+          "enum": ["tablon", "meta"]
+        },
+        "target_destinatario": {
+          "type": "string",
+          "enum": ["Todo el club", "Femenil", "Varonil", "Privado"]
+        },
+        "atleta_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "autor_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autor_rol": {
+          "type": "string",
+          "enum": ["atleta", "entrenador"]
+        },
+        "mime_type": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png"]
+        },
+        "data_url": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 280000
+        },
+        "ancho": {
+          "type": "integer"
+        },
+        "alto": {
+          "type": "integer"
+        },
+        "fecha_creacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "target_tipo",
+        "target_destinatario",
+        "atleta_id",
+        "autor_id",
+        "autor_rol",
+        "mime_type",
+        "data_url",
+        "ancho",
+        "alto",
+        "fecha_creacion"
+      ]
+    },
+    "PortadaBannerConfig": {
+      "title": "PortadaBannerConfig",
+      "description": "Configuración pública de solo lectura del anuncio único seleccionado en el tablón para mostrarse en el banner horizontal de portada.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["banner_activo"]
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "anuncio_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "categoria": {
+          "type": "string",
+          "enum": ["Anuncio", "Meta Común", "Reglas de Convivencia"]
+        },
+        "titulo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "resumen": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "fecha_actualizacion": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "activo",
+        "anuncio_id",
+        "categoria",
+        "titulo",
+        "resumen",
+        "fecha_actualizacion"
+      ]
+    }
+  },
+  "firestore": {
+    "/usuarios/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Usuario"
+      },
+      "description": "Perfiles deportivos y de seguridad de atletas y entrenador en jefe."
+    },
+    "/metas/{metaId}": {
+      "schema": {
+        "$ref": "#/entities/Meta"
+      },
+      "description": "Metas individuales de cada atleta con evaluación exclusiva del entrenador."
+    },
+    "/diario_entradas/{entradaId}": {
+      "schema": {
+        "$ref": "#/entities/DiarioEntrada"
+      },
+      "description": "Bitácora privada post-entrenamiento o partido."
+    },
+    "/tablon_anuncios/{anuncioId}": {
+      "schema": {
+        "$ref": "#/entities/AnuncioTablon"
+      },
+      "description": "Tablón oficial del club con anuncios, metas comunes y reglas de convivencia."
+    },
+    "/reacciones/{reaccionId}": {
+      "schema": {
+        "$ref": "#/entities/ReaccionItem"
+      },
+      "description": "Reacciones individuales privadas por usuario y visibles en detalle únicamente para el Entrenador en Jefe."
+    },
+    "/respuestas_hilo/{respuestaId}": {
+      "schema": {
+        "$ref": "#/entities/RespuestaHilo"
+      },
+      "description": "Comentarios cortos en hilo sobre anuncios del tablón o feedback oficial de metas, moderables por el Entrenador en Jefe."
+    },
+    "/entrenador_notificaciones_vistas/{eventoId}": {
+      "schema": {
+        "$ref": "#/entities/EntrenadorNotificacionVista"
+      },
+      "description": "Estado de notificaciones atendidas por el Entrenador en Jefe."
+    },
+    "/reconocimientos_stickers/{reconocimientoId}": {
+      "schema": {
+        "$ref": "#/entities/ReconocimientoSticker"
+      },
+      "description": "Reconocimientos con stickers de voleibol otorgados por el Entrenador en Jefe en la vitrina privada de cada atleta."
+    },
+    "/imagenes_adjuntas/{imagenId}": {
+      "schema": {
+        "$ref": "#/entities/ImagenAdjunta"
+      },
+      "description": "Imágenes comprimidas adjuntas a publicaciones del tablón, feedback oficial de metas o respuestas en hilo, con aislamiento por rama o atleta."
+    },
+    "/portada_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/PortadaBannerConfig"
+      },
+      "description": "Documento público único (banner_activo) con categoría, título y resumen corto del anuncio seleccionado para el banner horizontal de portada."
+    }
+  }
+}

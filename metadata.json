@@ -1,0 +1,6 @@
+{
+  "name": "VolleyMind",
+  "description": "Plataforma PWA de seguimiento formativo, gestión de metas y diario del deportista para voleibol juvenil competitivo (12 a 19 años).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,693 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isHeadCoach() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'rmezag@bcedu.mx',
+          'betomendez67@gmail.com',
+          'cholonef@gmail.com'
+        ];
+    }
+
+    function canAccessTablonDestinatario(destinatario) {
+      return isHeadCoach() ||
+        destinatario == 'Todo el club' ||
+        (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+         'rama' in get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data &&
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rama == destinatario);
+    }
+
+    function isValidReaccionConteo(cnt) {
+      return cnt is map &&
+        cnt.keys().hasOnly(['like', 'dislike', 'fire', 'volleyball', 'clap', 'muscle', 'pray']) &&
+        (!('like' in cnt) || (cnt.like is int && cnt.like >= 0 && cnt.like <= 5000)) &&
+        (!('dislike' in cnt) || (cnt.dislike is int && cnt.dislike >= 0 && cnt.dislike <= 5000)) &&
+        (!('fire' in cnt) || (cnt.fire is int && cnt.fire >= 0 && cnt.fire <= 5000)) &&
+        (!('volleyball' in cnt) || (cnt.volleyball is int && cnt.volleyball >= 0 && cnt.volleyball <= 5000)) &&
+        (!('clap' in cnt) || (cnt.clap is int && cnt.clap >= 0 && cnt.clap <= 5000)) &&
+        (!('muscle' in cnt) || (cnt.muscle is int && cnt.muscle >= 0 && cnt.muscle <= 5000)) &&
+        (!('pray' in cnt) || (cnt.pray is int && cnt.pray >= 0 && cnt.pray <= 5000));
+    }
+
+    function safeCount(m, k) {
+      return (m is map && k in m) ? m[k] : 0;
+    }
+
+    function isReactionDeltaValid(newMap, oldMap, k) {
+      return safeCount(newMap, k) - safeCount(oldMap, k) >= -1 &&
+             safeCount(newMap, k) - safeCount(oldMap, k) <= 1;
+    }
+
+    function isValidReaccionConteoDelta(newMap, oldData) {
+      return isValidReaccionConteo(newMap) &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'like') &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'dislike') &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'fire') &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'volleyball') &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'clap') &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'muscle') &&
+        isReactionDeltaValid(newMap, ('reacciones_conteo' in oldData && oldData.reacciones_conteo is map) ? oldData.reacciones_conteo : {}, 'pray');
+    }
+
+    function isValidUsuario(data) {
+      return data.keys().hasAll([
+        'id', 'rol', 'email', 'nombre_completo', 'fecha_nacimiento',
+        'numero_camiseta', 'posicion_principal', 'estatura_cm',
+        'alcance_ataque_cm', 'nombre_tutor', 'telefono_tutor',
+        'consentimiento_datos', 'fecha_registro', 'onboarding_completo'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'rol', 'rama', 'equipo', 'entrenadores', 'email', 'photo_url', 'nombre_completo', 'fecha_nacimiento',
+        'numero_camiseta', 'posicion_principal', 'estatura_cm',
+        'alcance_ataque_cm', 'nombre_tutor', 'telefono_tutor',
+        'consentimiento_datos', 'fecha_registro', 'fecha_actualizacion', 'onboarding_completo'
+      ]) &&
+      isValidId(data.id) &&
+      data.rol in ['atleta', 'entrenador'] &&
+      (!('rama' in data) || data.rama in ['Femenil', 'Varonil']) &&
+      (!('equipo' in data) || data.equipo in [
+        '', 'Chap. Prepa', 'Chap A', 'Chap B', 'Chap C',
+        'Chap D', 'Chap E', 'Chap F', 'Chap G', 'Chap H'
+      ]) &&
+      (!('entrenadores' in data) || (
+        data.entrenadores is list &&
+        data.entrenadores.size() <= 2 &&
+        data.entrenadores.hasOnly([
+          'Alberto Mendez', 'Neftali Ceballos', 'Lulú Pimentel', 'Ramon Meza', 'Ruben Padilla'
+        ])
+      )) &&
+      data.email is string && data.email.size() <= 160 &&
+      (!('photo_url' in data) || (data.photo_url is string && data.photo_url.size() <= 500)) &&
+      data.nombre_completo is string && data.nombre_completo.size() >= 2 && data.nombre_completo.size() <= 120 &&
+      data.fecha_nacimiento is string && data.fecha_nacimiento.size() == 10 && data.fecha_nacimiento.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.numero_camiseta is int && data.numero_camiseta >= 0 && data.numero_camiseta <= 99 &&
+      data.posicion_principal in ['Armador', 'Punta', 'Central', 'Opuesto', 'Líbero'] &&
+      data.estatura_cm is int && data.estatura_cm >= 100 && data.estatura_cm <= 230 &&
+      data.alcance_ataque_cm is int && data.alcance_ataque_cm >= 120 && data.alcance_ataque_cm <= 380 &&
+      data.nombre_tutor is string && data.nombre_tutor.size() <= 120 &&
+      data.telefono_tutor is string && data.telefono_tutor.size() <= 20 &&
+      data.consentimiento_datos is bool &&
+      data.fecha_registro is string && data.fecha_registro.size() <= 40 &&
+      (!('fecha_actualizacion' in data) || (data.fecha_actualizacion is string && data.fecha_actualizacion.size() <= 40)) &&
+      data.onboarding_completo is bool;
+    }
+
+    function isValidMeta(data) {
+      return data.keys().hasAll([
+        'id', 'atleta_id', 'titulo', 'tipo', 'horizonte',
+        'autoevaluacion_atleta', 'estado_entrenador', 'feedback_entrenador',
+        'fecha_creacion', 'fecha_limite'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'atleta_id', 'titulo', 'tipo', 'horizonte',
+        'autoevaluacion_atleta', 'estado_entrenador', 'feedback_entrenador',
+        'fecha_creacion', 'fecha_limite', 'fecha_evaluacion',
+        'feedback_leido_atleta', 'video_youtube_id', 'video_titulo',
+        'video_apto_menores', 'imagen_id', 'imagen_titulo', 'reacciones_conteo'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.atleta_id) &&
+      data.titulo is string && data.titulo.size() >= 3 && data.titulo.size() <= 160 &&
+      data.tipo in ['Proceso', 'Rendimiento', 'Resultado'] &&
+      data.horizonte in ['Microciclo (Mensual)', 'Temporada'] &&
+      data.autoevaluacion_atleta is int && data.autoevaluacion_atleta >= 1 && data.autoevaluacion_atleta <= 5 &&
+      data.estado_entrenador in ['Pendiente', 'En progreso', 'Lograda', 'Requiere ajuste'] &&
+      data.feedback_entrenador is string && data.feedback_entrenador.size() <= 500 &&
+      data.fecha_creacion is string && data.fecha_creacion.size() <= 40 &&
+      data.fecha_limite is string && data.fecha_limite.size() == 10 && data.fecha_limite.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      (!('fecha_evaluacion' in data) || (data.fecha_evaluacion is string && data.fecha_evaluacion.size() <= 40)) &&
+      (!('feedback_leido_atleta' in data) || data.feedback_leido_atleta is bool) &&
+      (!('video_youtube_id' in data) || (data.video_youtube_id is string && data.video_youtube_id.size() <= 11 && data.video_youtube_id.matches('^([a-zA-Z0-9_\\-]{11})?$'))) &&
+      (!('video_titulo' in data) || (data.video_titulo is string && data.video_titulo.size() <= 120)) &&
+      (!('video_apto_menores' in data) || data.video_apto_menores is bool) &&
+      (!('video_youtube_id' in data) || data.video_youtube_id == '' || (('video_apto_menores' in data) && data.video_apto_menores == true)) &&
+      (!('imagen_id' in data) || (data.imagen_id is string && data.imagen_id.size() <= 128 && (data.imagen_id == '' || isValidId(data.imagen_id)))) &&
+      (!('imagen_titulo' in data) || (data.imagen_titulo is string && data.imagen_titulo.size() <= 120)) &&
+      (!('reacciones_conteo' in data) || isValidReaccionConteo(data.reacciones_conteo));
+    }
+
+    function isValidDiario(data) {
+      return data.keys().hasAll([
+        'id', 'atleta_id', 'fecha', 'tipo_sesion', 'estado_animo',
+        'nivel_dolor_fisico', 'esfuerzo_percibido_rpe', 'cumplio_meta_proceso',
+        'nota_positiva', 'nota_mejora', 'leido_por_entrenador'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'atleta_id', 'fecha', 'tipo_sesion', 'estado_animo',
+        'nivel_dolor_fisico', 'esfuerzo_percibido_rpe', 'cumplio_meta_proceso',
+        'nota_positiva', 'nota_mejora', 'leido_por_entrenador'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.atleta_id) &&
+      data.fecha is string && data.fecha.size() == 10 && data.fecha.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.tipo_sesion in ['Entrenamiento', 'Partido'] &&
+      data.estado_animo is int && data.estado_animo >= 1 && data.estado_animo <= 5 &&
+      data.nivel_dolor_fisico is int && data.nivel_dolor_fisico >= 1 && data.nivel_dolor_fisico <= 5 &&
+      data.esfuerzo_percibido_rpe is int && data.esfuerzo_percibido_rpe >= 1 && data.esfuerzo_percibido_rpe <= 10 &&
+      data.cumplio_meta_proceso in ['Sí', 'A medias', 'No'] &&
+      data.nota_positiva is string && data.nota_positiva.size() <= 200 &&
+      data.nota_mejora is string && data.nota_mejora.size() <= 200 &&
+      data.leido_por_entrenador is bool;
+    }
+
+    function isValidAnuncioTablon(data) {
+      return data.keys().hasAll([
+        'id', 'titulo', 'contenido', 'categoria', 'destinatario',
+        'fijado', 'publicado', 'autor_id', 'autor_nombre',
+        'fecha_creacion', 'fecha_actualizacion'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'titulo', 'contenido', 'categoria', 'destinatario',
+        'fijado', 'en_portada', 'publicado', 'autor_id', 'autor_nombre',
+        'fecha_creacion', 'fecha_actualizacion',
+        'video_youtube_id', 'video_titulo', 'video_apto_menores',
+        'imagen_id', 'imagen_titulo',
+        'reacciones_conteo'
+      ]) &&
+      isValidId(data.id) &&
+      data.titulo is string && data.titulo.size() >= 3 && data.titulo.size() <= 120 &&
+      data.contenido is string && data.contenido.size() >= 5 && data.contenido.size() <= 1500 &&
+      data.categoria in ['Anuncio', 'Meta Común', 'Reglas de Convivencia'] &&
+      data.destinatario in ['Todo el club', 'Femenil', 'Varonil'] &&
+      data.fijado is bool &&
+      (!('en_portada' in data) || data.en_portada is bool) &&
+      data.publicado is bool &&
+      isValidId(data.autor_id) &&
+      data.autor_nombre is string && data.autor_nombre.size() >= 2 && data.autor_nombre.size() <= 120 &&
+      data.fecha_creacion is string && data.fecha_creacion.size() <= 40 &&
+      data.fecha_actualizacion is string && data.fecha_actualizacion.size() <= 40 &&
+      (!('video_youtube_id' in data) || (data.video_youtube_id is string && data.video_youtube_id.size() <= 11 && data.video_youtube_id.matches('^([a-zA-Z0-9_\\-]{11})?$'))) &&
+      (!('video_titulo' in data) || (data.video_titulo is string && data.video_titulo.size() <= 120)) &&
+      (!('video_apto_menores' in data) || data.video_apto_menores is bool) &&
+      (!('video_youtube_id' in data) || data.video_youtube_id == '' || (('video_apto_menores' in data) && data.video_apto_menores == true)) &&
+      (!('imagen_id' in data) || (data.imagen_id is string && data.imagen_id.size() <= 128 && (data.imagen_id == '' || isValidId(data.imagen_id)))) &&
+      (!('imagen_titulo' in data) || (data.imagen_titulo is string && data.imagen_titulo.size() <= 120)) &&
+      (!('reacciones_conteo' in data) || isValidReaccionConteo(data.reacciones_conteo));
+    }
+
+    function isValidReaccion(data) {
+      return data.keys().hasAll([
+        'id', 'target_tipo', 'target_id', 'atleta_id',
+        'autor_id', 'autor_nombre', 'autor_rol', 'reaccion',
+        'fecha_actualizacion'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'target_tipo', 'target_id', 'atleta_id',
+        'autor_id', 'autor_nombre', 'autor_rol', 'reaccion',
+        'fecha_actualizacion'
+      ]) &&
+      isValidId(data.id) &&
+      data.target_tipo in ['tablon', 'meta'] &&
+      isValidId(data.target_id) &&
+      data.atleta_id is string && data.atleta_id.size() <= 128 && (data.atleta_id == '' || isValidId(data.atleta_id)) &&
+      isValidId(data.autor_id) &&
+      data.autor_nombre is string && data.autor_nombre.size() >= 2 && data.autor_nombre.size() <= 120 &&
+      data.autor_rol in ['atleta', 'entrenador'] &&
+      data.reaccion in ['like', 'dislike', 'fire', 'volleyball', 'clap', 'muscle', 'pray'] &&
+      data.fecha_actualizacion is string && data.fecha_actualizacion.size() <= 40;
+    }
+
+    function isValidRespuestaHilo(data) {
+      return data.keys().hasAll([
+        'id', 'target_tipo', 'target_id', 'target_destinatario',
+        'atleta_id', 'autor_id', 'autor_nombre', 'autor_rol',
+        'mensaje', 'fecha_creacion'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'target_tipo', 'target_id', 'target_destinatario',
+        'atleta_id', 'autor_id', 'autor_nombre', 'autor_rol',
+        'mensaje', 'imagen_id', 'imagen_titulo', 'fecha_creacion'
+      ]) &&
+      isValidId(data.id) &&
+      data.target_tipo in ['tablon', 'meta'] &&
+      isValidId(data.target_id) &&
+      data.target_destinatario in ['Todo el club', 'Femenil', 'Varonil', 'Privado'] &&
+      data.atleta_id is string && data.atleta_id.size() <= 128 && (data.atleta_id == '' || isValidId(data.atleta_id)) &&
+      isValidId(data.autor_id) &&
+      data.autor_nombre is string && data.autor_nombre.size() >= 2 && data.autor_nombre.size() <= 120 &&
+      data.autor_rol in ['atleta', 'entrenador'] &&
+      (!('imagen_id' in data) || (data.imagen_id is string && data.imagen_id.size() <= 128 && (data.imagen_id == '' || isValidId(data.imagen_id)))) &&
+      (!('imagen_titulo' in data) || (data.imagen_titulo is string && data.imagen_titulo.size() <= 120)) &&
+      data.mensaje is string && data.mensaje.size() <= 280 &&
+      (data.mensaje.size() >= 2 || ('imagen_id' in data && data.imagen_id is string && isValidId(data.imagen_id))) &&
+      data.fecha_creacion is string && data.fecha_creacion.size() <= 40;
+    }
+
+    function isValidNotificacionVista(data) {
+      return data.keys().hasAll([
+        'id', 'tipo', 'evento_ts', 'atendido_en', 'atleta_id'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'tipo', 'evento_ts', 'atendido_en', 'atleta_id'
+      ]) &&
+      isValidId(data.id) &&
+      data.tipo in [
+        'meta_pendiente', 'respuesta_meta', 'respuesta_tablon',
+        'dislike_meta', 'dislike_tablon', 'diario_sin_leer'
+      ] &&
+      data.evento_ts is string && data.evento_ts.size() <= 40 &&
+      data.atendido_en is string && data.atendido_en.size() <= 40 &&
+      data.atleta_id is string && data.atleta_id.size() <= 128 &&
+      (data.atleta_id == '' || isValidId(data.atleta_id));
+    }
+
+    function isValidReconocimientoSticker(data) {
+      return data.keys().hasAll([
+        'id', 'atleta_id', 'logro_id', 'otorgado_por_id',
+        'otorgado_por_nombre', 'nota', 'fecha_otorgado'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'atleta_id', 'logro_id', 'otorgado_por_id',
+        'otorgado_por_nombre', 'nota', 'fecha_otorgado'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.atleta_id) &&
+      data.logro_id in [
+        'participativo', 'esfuerzo_metas', 'racha_imparable',
+        'entrega_cancha', 'espiritu_equipo', 'mentalidad_fuerte'
+      ] &&
+      isValidId(data.otorgado_por_id) &&
+      data.otorgado_por_nombre is string &&
+      data.otorgado_por_nombre.size() >= 2 &&
+      data.otorgado_por_nombre.size() <= 120 &&
+      data.nota is string && data.nota.size() <= 160 &&
+      data.fecha_otorgado is string && data.fecha_otorgado.size() <= 40;
+    }
+
+    function isValidImagenAdjunta(data) {
+      return data.keys().hasAll([
+        'id', 'target_tipo', 'target_destinatario', 'atleta_id',
+        'autor_id', 'autor_rol', 'mime_type', 'data_url',
+        'ancho', 'alto', 'fecha_creacion'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'target_tipo', 'target_destinatario', 'atleta_id',
+        'autor_id', 'autor_rol', 'mime_type', 'data_url',
+        'ancho', 'alto', 'fecha_creacion'
+      ]) &&
+      isValidId(data.id) &&
+      data.target_tipo in ['tablon', 'meta'] &&
+      data.target_destinatario in ['Todo el club', 'Femenil', 'Varonil', 'Privado'] &&
+      data.atleta_id is string && data.atleta_id.size() <= 128 && (data.atleta_id == '' || isValidId(data.atleta_id)) &&
+      isValidId(data.autor_id) &&
+      data.autor_rol in ['atleta', 'entrenador'] &&
+      data.mime_type in ['image/webp', 'image/jpeg', 'image/png'] &&
+      data.data_url is string &&
+      data.data_url.size() >= 30 &&
+      data.data_url.size() <= 280000 &&
+      ((data.mime_type == 'image/webp' && data.data_url[0:23] == 'data:image/webp;base64,') ||
+       (data.mime_type == 'image/jpeg' && data.data_url[0:23] == 'data:image/jpeg;base64,') ||
+       (data.mime_type == 'image/png' && data.data_url[0:22] == 'data:image/png;base64,')) &&
+      data.ancho is int && data.ancho >= 1 && data.ancho <= 2048 &&
+      data.alto is int && data.alto >= 1 && data.alto <= 2048 &&
+      data.fecha_creacion is string && data.fecha_creacion.size() <= 40;
+    }
+
+    function isValidPortadaBanner(data) {
+      return data.keys().hasAll([
+        'id', 'activo', 'anuncio_id', 'categoria',
+        'titulo', 'resumen', 'fecha_actualizacion'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'activo', 'anuncio_id', 'categoria',
+        'titulo', 'resumen', 'fecha_actualizacion'
+      ]) &&
+      data.id == 'banner_activo' &&
+      data.activo is bool &&
+      data.anuncio_id is string &&
+      data.anuncio_id.size() <= 128 &&
+      (data.anuncio_id == '' || isValidId(data.anuncio_id)) &&
+      data.categoria in ['Anuncio', 'Meta Común', 'Reglas de Convivencia'] &&
+      data.titulo is string && data.titulo.size() <= 120 &&
+      data.resumen is string && data.resumen.size() <= 180 &&
+      data.fecha_actualizacion is string && data.fecha_actualizacion.size() <= 40 &&
+      (!data.activo || (isValidId(data.anuncio_id) && data.titulo.size() >= 3));
+    }
+
+    match /usuarios/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isHeadCoach());
+      allow list: if isHeadCoach() || (isSignedIn() && resource.data.id == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUsuario(incoming()) &&
+        incoming().id == userId &&
+        ((incoming().rol == 'entrenador' && isHeadCoach()) ||
+         (incoming().rol == 'atleta' && !isHeadCoach()));
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUsuario(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().fecha_registro == existing().fecha_registro &&
+        (
+          (
+            incoming().rol == existing().rol &&
+            (request.auth.uid == userId || isHeadCoach()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nombre_completo', 'rama', 'equipo', 'entrenadores', 'fecha_nacimiento', 'numero_camiseta',
+              'posicion_principal', 'estatura_cm', 'alcance_ataque_cm',
+              'nombre_tutor', 'telefono_tutor', 'consentimiento_datos',
+              'onboarding_completo', 'photo_url', 'email', 'fecha_actualizacion'
+            ])
+          ) ||
+          (
+            isHeadCoach() &&
+            request.auth.uid == userId &&
+            incoming().rol == 'entrenador' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'rol', 'onboarding_completo', 'consentimiento_datos', 'fecha_actualizacion'
+            ])
+          )
+        );
+
+      allow delete: if isHeadCoach();
+    }
+
+    match /metas/{metaId} {
+      allow get: if isSignedIn() && (existing().atleta_id == request.auth.uid || isHeadCoach());
+      allow list: if isHeadCoach() || (isSignedIn() && resource.data.atleta_id == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(metaId) &&
+        isValidMeta(incoming()) &&
+        incoming().id == metaId &&
+        incoming().atleta_id == request.auth.uid &&
+        incoming().estado_entrenador == 'Pendiente' &&
+        incoming().feedback_entrenador == '' &&
+        (!('feedback_leido_atleta' in incoming()) || incoming().feedback_leido_atleta == true) &&
+        !('video_youtube_id' in incoming()) &&
+        !('video_titulo' in incoming()) &&
+        !('video_apto_menores' in incoming()) &&
+        !('imagen_id' in incoming()) &&
+        !('imagen_titulo' in incoming()) &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(metaId) &&
+        isValidMeta(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().atleta_id == existing().atleta_id &&
+        incoming().fecha_creacion == existing().fecha_creacion &&
+        (
+          (isHeadCoach() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'estado_entrenador', 'feedback_entrenador', 'fecha_evaluacion',
+              'feedback_leido_atleta', 'video_youtube_id', 'video_titulo',
+              'video_apto_menores', 'imagen_id', 'imagen_titulo'
+            ])) ||
+          (existing().atleta_id == request.auth.uid &&
+            existing().estado_entrenador != 'Lograda' &&
+            incoming().estado_entrenador == existing().estado_entrenador &&
+            incoming().feedback_entrenador == existing().feedback_entrenador &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'autoevaluacion_atleta', 'titulo', 'tipo', 'horizonte', 'fecha_limite'
+            ])) ||
+          (existing().atleta_id == request.auth.uid &&
+            incoming().estado_entrenador == existing().estado_entrenador &&
+            incoming().feedback_entrenador == existing().feedback_entrenador &&
+            incoming().autoevaluacion_atleta == existing().autoevaluacion_atleta &&
+            incoming().feedback_leido_atleta == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'feedback_leido_atleta'
+            ])) ||
+          ((existing().atleta_id == request.auth.uid || isHeadCoach()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reacciones_conteo'
+            ]) &&
+            isValidReaccionConteoDelta(incoming().reacciones_conteo, existing()))
+        );
+
+      allow delete: if isHeadCoach() ||
+        (isSignedIn() && existing().atleta_id == request.auth.uid && existing().estado_entrenador == 'Pendiente');
+    }
+
+    match /diario_entradas/{entradaId} {
+      allow get: if isSignedIn() && (existing().atleta_id == request.auth.uid || isHeadCoach());
+      allow list: if isHeadCoach() || (isSignedIn() && resource.data.atleta_id == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(entradaId) &&
+        isValidDiario(incoming()) &&
+        incoming().id == entradaId &&
+        incoming().atleta_id == request.auth.uid &&
+        incoming().leido_por_entrenador == false &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(entradaId) &&
+        isValidDiario(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().atleta_id == existing().atleta_id &&
+        isHeadCoach() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['leido_por_entrenador']);
+
+      allow delete: if isHeadCoach();
+    }
+
+    match /tablon_anuncios/{anuncioId} {
+      allow get: if isHeadCoach() ||
+        (isSignedIn() && isValidId(anuncioId) && existing().publicado == true &&
+         existing().destinatario in ['Todo el club', 'Femenil', 'Varonil']);
+      allow list: if isHeadCoach() ||
+        (isSignedIn() && resource.data.publicado == true &&
+         resource.data.destinatario in ['Todo el club', 'Femenil', 'Varonil']);
+
+      allow create: if isHeadCoach() &&
+        isValidId(anuncioId) &&
+        isValidAnuncioTablon(incoming()) &&
+        incoming().id == anuncioId &&
+        incoming().autor_id == request.auth.uid;
+
+      allow update: if (isHeadCoach() &&
+        isValidId(anuncioId) &&
+        isValidAnuncioTablon(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().autor_id == existing().autor_id &&
+        incoming().fecha_creacion == existing().fecha_creacion &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'titulo', 'contenido', 'categoria', 'destinatario',
+          'fijado', 'en_portada', 'publicado', 'autor_nombre', 'fecha_actualizacion',
+          'video_youtube_id', 'video_titulo', 'video_apto_menores',
+          'imagen_id', 'imagen_titulo',
+          'reacciones_conteo'
+        ])) ||
+        (isSignedIn() &&
+         isValidId(anuncioId) &&
+         existing().publicado == true &&
+         canAccessTablonDestinatario(existing().destinatario) &&
+         isValidAnuncioTablon(incoming()) &&
+         incoming().id == existing().id &&
+         incoming().autor_id == existing().autor_id &&
+         incoming().fecha_creacion == existing().fecha_creacion &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['reacciones_conteo']) &&
+         isValidReaccionConteoDelta(incoming().reacciones_conteo, existing()));
+
+      allow delete: if isHeadCoach() && isValidId(anuncioId);
+    }
+
+    match /reacciones/{reaccionId} {
+      allow get: if isHeadCoach() ||
+        (isSignedIn() && isValidId(reaccionId) &&
+         ((resource == null &&
+           reaccionId.matches('^(tablon|meta)_[a-zA-Z0-9_\\-]+_' + request.auth.uid + '$')) ||
+          (resource != null &&
+           (existing().autor_id == request.auth.uid ||
+            (existing().target_tipo == 'meta' && existing().atleta_id == request.auth.uid)))));
+      allow list: if isHeadCoach() ||
+        (isSignedIn() && resource.data.autor_id == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(reaccionId) &&
+        isValidReaccion(incoming()) &&
+        incoming().id == reaccionId &&
+        incoming().autor_id == request.auth.uid &&
+        reaccionId == incoming().target_tipo + '_' + incoming().target_id + '_' + request.auth.uid &&
+        ((isHeadCoach() && incoming().autor_rol == 'entrenador') ||
+         (!isHeadCoach() && incoming().autor_rol == 'atleta')) &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        (
+          (incoming().target_tipo == 'tablon' &&
+           incoming().atleta_id == '' &&
+           exists(/databases/$(database)/documents/tablon_anuncios/$(incoming().target_id)) &&
+           get(/databases/$(database)/documents/tablon_anuncios/$(incoming().target_id)).data.publicado == true &&
+           canAccessTablonDestinatario(get(/databases/$(database)/documents/tablon_anuncios/$(incoming().target_id)).data.destinatario)) ||
+          (incoming().target_tipo == 'meta' &&
+           exists(/databases/$(database)/documents/metas/$(incoming().target_id)) &&
+           incoming().atleta_id == get(/databases/$(database)/documents/metas/$(incoming().target_id)).data.atleta_id &&
+           (isHeadCoach() || incoming().atleta_id == request.auth.uid))
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(reaccionId) &&
+        isValidReaccion(incoming()) &&
+        existing().autor_id == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().target_tipo == existing().target_tipo &&
+        incoming().target_id == existing().target_id &&
+        incoming().atleta_id == existing().atleta_id &&
+        incoming().autor_id == existing().autor_id &&
+        incoming().autor_rol == existing().autor_rol &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'reaccion', 'autor_nombre', 'fecha_actualizacion'
+        ]);
+
+      allow delete: if isHeadCoach() ||
+        (isSignedIn() && isValidId(reaccionId) && existing().autor_id == request.auth.uid);
+    }
+
+    match /respuestas_hilo/{respuestaId} {
+      allow get: if isHeadCoach() ||
+        (isSignedIn() && isValidId(respuestaId) &&
+         ((existing().target_tipo == 'meta' && existing().atleta_id == request.auth.uid) ||
+          (existing().target_tipo == 'tablon' && canAccessTablonDestinatario(existing().target_destinatario))));
+      allow list: if isHeadCoach() ||
+        (isSignedIn() &&
+         ((resource.data.target_tipo == 'meta' && resource.data.atleta_id == request.auth.uid) ||
+          (resource.data.target_destinatario in ['Todo el club', 'Femenil', 'Varonil'])));
+
+      allow create: if isSignedIn() &&
+        isValidId(respuestaId) &&
+        isValidRespuestaHilo(incoming()) &&
+        incoming().id == respuestaId &&
+        incoming().autor_id == request.auth.uid &&
+        ((isHeadCoach() && incoming().autor_rol == 'entrenador') ||
+         (!isHeadCoach() && incoming().autor_rol == 'atleta')) &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        (
+          (incoming().target_tipo == 'tablon' &&
+           incoming().atleta_id == '' &&
+           exists(/databases/$(database)/documents/tablon_anuncios/$(incoming().target_id)) &&
+           get(/databases/$(database)/documents/tablon_anuncios/$(incoming().target_id)).data.publicado == true &&
+           incoming().target_destinatario == get(/databases/$(database)/documents/tablon_anuncios/$(incoming().target_id)).data.destinatario &&
+           canAccessTablonDestinatario(incoming().target_destinatario)) ||
+          (incoming().target_tipo == 'meta' &&
+           incoming().target_destinatario == 'Privado' &&
+           exists(/databases/$(database)/documents/metas/$(incoming().target_id)) &&
+           incoming().atleta_id == get(/databases/$(database)/documents/metas/$(incoming().target_id)).data.atleta_id &&
+           (isHeadCoach() || incoming().atleta_id == request.auth.uid))
+        );
+
+      allow update: if false;
+      allow delete: if isHeadCoach() && isValidId(respuestaId);
+    }
+
+    match /entrenador_notificaciones_vistas/{eventoId} {
+      allow get, list: if isHeadCoach();
+
+      allow create: if isHeadCoach() &&
+        isValidId(eventoId) &&
+        isValidNotificacionVista(incoming()) &&
+        incoming().id == eventoId;
+
+      allow update: if isHeadCoach() &&
+        isValidId(eventoId) &&
+        isValidNotificacionVista(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().tipo == existing().tipo &&
+        incoming().atleta_id == existing().atleta_id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'evento_ts', 'atendido_en'
+        ]);
+
+      allow delete: if isHeadCoach() && isValidId(eventoId);
+    }
+
+    match /reconocimientos_stickers/{reconocimientoId} {
+      allow get: if isHeadCoach() ||
+        (isSignedIn() && isValidId(reconocimientoId) &&
+         resource != null && existing().atleta_id == request.auth.uid);
+      allow list: if isHeadCoach() ||
+        (isSignedIn() && resource.data.atleta_id == request.auth.uid);
+
+      allow create: if isHeadCoach() &&
+        isValidId(reconocimientoId) &&
+        isValidReconocimientoSticker(incoming()) &&
+        incoming().id == reconocimientoId &&
+        incoming().otorgado_por_id == request.auth.uid &&
+        reconocimientoId == incoming().logro_id + '_' + incoming().atleta_id &&
+        exists(/databases/$(database)/documents/usuarios/$(incoming().atleta_id));
+
+      allow update: if isHeadCoach() &&
+        isValidId(reconocimientoId) &&
+        isValidReconocimientoSticker(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().atleta_id == existing().atleta_id &&
+        incoming().logro_id == existing().logro_id &&
+        incoming().otorgado_por_id == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nota', 'otorgado_por_nombre', 'fecha_otorgado', 'otorgado_por_id'
+        ]);
+
+      allow delete: if isHeadCoach() && isValidId(reconocimientoId);
+    }
+
+    match /imagenes_adjuntas/{imagenId} {
+      allow get: if isHeadCoach() ||
+        (isSignedIn() && isValidId(imagenId) && resource != null &&
+         ((existing().target_tipo == 'meta' && existing().atleta_id == request.auth.uid) ||
+          (existing().target_tipo == 'tablon' && canAccessTablonDestinatario(existing().target_destinatario))));
+      allow list: if isHeadCoach();
+
+      allow create: if isSignedIn() &&
+        isValidId(imagenId) &&
+        isValidImagenAdjunta(incoming()) &&
+        incoming().id == imagenId &&
+        incoming().autor_id == request.auth.uid &&
+        ((isHeadCoach() && incoming().autor_rol == 'entrenador') ||
+         (!isHeadCoach() && incoming().autor_rol == 'atleta')) &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        (
+          (incoming().target_tipo == 'tablon' &&
+           incoming().atleta_id == '' &&
+           incoming().target_destinatario in ['Todo el club', 'Femenil', 'Varonil'] &&
+           (isHeadCoach() || canAccessTablonDestinatario(incoming().target_destinatario))) ||
+          (incoming().target_tipo == 'meta' &&
+           incoming().target_destinatario == 'Privado' &&
+           isValidId(incoming().atleta_id) &&
+           (isHeadCoach() || incoming().atleta_id == request.auth.uid) &&
+           exists(/databases/$(database)/documents/usuarios/$(incoming().atleta_id)))
+        );
+
+      allow update: if false;
+      allow delete: if isHeadCoach() && isValidId(imagenId);
+    }
+
+    match /portada_config/{configId} {
+      allow get: if configId == 'banner_activo';
+      allow list: if isHeadCoach();
+
+      allow create, update: if isHeadCoach() &&
+        configId == 'banner_activo' &&
+        isValidPortadaBanner(incoming()) &&
+        (!incoming().activo ||
+         existsAfter(/databases/$(database)/documents/tablon_anuncios/$(incoming().anuncio_id)));
+
+      allow delete: if isHeadCoach() && configId == 'banner_activo';
+    }
+  }
+}
